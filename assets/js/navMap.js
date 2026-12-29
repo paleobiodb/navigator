@@ -1034,28 +1034,23 @@ var navMap = (function () {
       d.rank = (d.rnk) ? taxaBrowser.rankMap(d.rnk) : (d.idr) ? taxaBrowser.rankMap(d.idr) : "Unknown";
       d.italics = (d.rnk < 6) ? "italics" : "";
       if (typeof d.tna === 'undefined') { d.tna = d.idn; }
-      d.old_name = (d.tna.split(" ")[0] != d.idg) ? d.tna : "";
-      // d.url = (d.rank === "species") ? (d.idt + " " + d.ids) : (d.tid > 0) ? d.idt : "";
-      d.url = (d.rank === "species") ? (d.idg + " " + d.ids) : (d.tid) ? ((d.tid.split(':')[1] > 0) ? d.idg : "") : "";
-
-      // If it has a genus name...
-      if (d.idg) {
-        var genusRes = (d.rsg) ? d.rsg + " " : "",
-          speciesRes = (d.rss) ? " " + d.rss + " " : " ";
-        d.genusRes = genusRes;
-        // If it's a species...
-        if (d.rank === "species") {
-          d.display_name1 = d.tna;
-          d.display_name2 = (d.tna != (d.idg + " " + d.ids)) ? ("(" + d.tna + ")") : "";
-          d.display_name3 = "";
-        } else {
-          d.display_name1 = d.idg;
-          d.display_name2 = speciesRes;
-          d.display_name3 = d.ids;
-        }
-      } else {
+      if (d.rank === "species") {
+        // The original identification can differ from the currently accepted name.
+        d.old_name = d.idn && d.idn !== d.tna ? d.idn : "";
         d.display_name1 = d.tna;
-        d.display_name2 = "";
+        d.url = d.tid || d.tna;
+      } else {
+        d.old_name = (d.tna.split(" ")[0] != d.idg) ? d.tna : "";
+        d.url = (d.tid && d.tid.split(':')[1] > 0) ? d.idg : "";
+        if (d.idg) {
+          d.genusRes = (d.rsg) ? d.rsg + " " : "";
+          d.display_name1 = d.idg;
+          d.display_name2 = (d.rss) ? " " + d.rss + " " : " ";
+          d.display_name3 = d.ids;
+        } else {
+          d.display_name1 = d.tna;
+          d.display_name2 = "";
+        }
       }
 
       // Find unique phyla
