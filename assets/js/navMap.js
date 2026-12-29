@@ -71,6 +71,11 @@ var navMap = (function () {
     return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   }
 
+  function showCollectionWarning(modal, landType) {
+    var warning = landType === "NPS" ? ".nationalParks" : landType === "FED" ? ".federalLands" : ".general";
+    $(modal).find(".warning").hide().filter(warning).show();
+  }
+
   // TODO: rework this so that only necesarry functions are returned
   return {
     "init": function (callback) {
@@ -1168,20 +1173,7 @@ var navMap = (function () {
       $("#collectionName").html(data.records[0].nam);
       $("#collectionModalBody").html(output);
       
-      switch (data.records[0].ptd) {
-        case "NPS":
-          $(".nationalParks").css("display", "block");
-          $(".general, .federalLands").css("display", "none");
-          break;
-        case "FED":
-          $(".federalLands").css("display", "block");
-          $(".general, .nationalParks").css("display", "none");
-          break;
-        default:
-          $(".general").css("display", "block");
-          $(".nationalParks, .federalLands").css("display", "none");
-          break;
-      }
+      showCollectionWarning("#collectionBox", data.records[0].ptd);
 
       $(".filterByStrat").click(function (event) {
         event.preventDefault();
@@ -1286,20 +1278,7 @@ var navMap = (function () {
       });
     });
 
-    switch (landType) {
-      case "NPS":
-        $(".nationalParks").css("display", "block");
-        $(".general, .federalLands").css("display", "none");
-        break;
-      case "FED":
-        $(".federalLands").css("display", "block");
-        $(".general, .nationalParks").css("display", "none");
-        break;
-      default:
-        $(".general").css("display", "block");
-        $(".nationalParks, .federalLands").css("display", "none");
-        break;
-    }
+    showCollectionWarning("#collectionModal", landType);
 
     $(".filterByStrat").click(function (event) {
       event.preventDefault();
