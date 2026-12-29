@@ -168,15 +168,15 @@ var paleo_nav = (function() {
         taxaBrowser.goToTaxon(data.nam);
       });
 
-      // If the user hits enter instead of selecting a taxon from the dropdown menu
+      // Typeahead handles explicit selections. Otherwise look up the name as typed.
       $('input#taxonInput').keypress(function(e) {
         if (e.which === 13) {
-          var selectedValue = $('input#taxonInput').data().ttView.dropdownView.getFirstSuggestion();
-          taxaBrowser.goToTaxon(selectedValue.datum.nam);
-
-          document.activeElement.blur();
-          $("input#taxonInput").blur();
-          $("input#taxonInput").typeahead("setQuery", "");
+          e.preventDefault();
+          var name = $.trim($(this).val());
+          if (name) {
+            taxaBrowser.goToTaxon(name);
+            $(this).blur().typeahead("setQuery", "");
+          }
         }
       });
 
