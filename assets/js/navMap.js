@@ -71,6 +71,26 @@ var navMap = (function () {
     return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   }
 
+  // Both projections request worldwide summaries, but at different bin levels.
+  function loadIntervalBins(level, draw) {
+    var interval = timeScale.interval_hash[filters.selectedInterval.oid];
+    if (interval && interval.binsByLevel && interval.binsByLevel[level]) {
+      return draw(interval.binsByLevel[level]);
+    }
+
+    var url = paleo_nav.dataUrl + paleo_nav.dataService + '/colls/summary.json?lngmin=-180&lngmax=180&latmin=-90&latmax=90&show=time&level=' + level;
+    currentRequest = d3.json(navMap.parseURL(url), function (error, data) {
+      if (error) {
+        return paleo_nav.hideLoading();
+      }
+      if (interval) {
+        interval.binsByLevel = interval.binsByLevel || {};
+        interval.binsByLevel[level] = data;
+      }
+      draw(data);
+    });
+  }
+
   // TODO: rework this so that only necesarry functions are returned
   return {
     "init": function (callback) {
@@ -326,6 +346,7 @@ var navMap = (function () {
       }
 
       var filtered = navMap.checkFilters();
+      var timeOnly = filters.exist.selectedInterval === true && !filters.exist.personFilter && !filters.exist.taxon && !filters.exist.stratigraphy && !filters.exist.researchGroup && !filters.exist.country;
 
       // Check which map is displayed - if hammer, skip the rest
       if (parseInt(d3.select("#map").style("height")) < 1) {
@@ -338,42 +359,12 @@ var navMap = (function () {
           }
         }
 
-        var url = paleo_nav.dataUrl + paleo_nav.dataService + '/colls/summary.json?lngmin=-180&lngmax=180&latmin=-90&latmax=90&show=time';
-
-        // If filters are applied to the map
-        if (filtered) {
-          // If only a time filter is applied...
-          if (filters.exist.selectedInterval === true && !filters.exist.personFilter && !filters.exist.taxon && !filters.exist.stratigraphy && !filters.exist.researchGroup && !filters.exist.country) {
-            url += "&level=1";
-            url = navMap.parseURL(url);
-
-            if (typeof (timeScale.interval_hash[filters.selectedInterval.oid]) != "undefined") {
-              // .. and if the level2 data for the selected interval hasn't been loaded...
-              if (typeof (timeScale.interval_hash[filters.selectedInterval.oid].data) === "undefined") {
-                // ...load it...
-                currentRequest = d3.json(url, function (error, data) {
-                  if (error) {
-                    return paleo_nav.hideLoading();
-                  }
-                  // ...and hold on to it
-                  timeScale.interval_hash[filters.selectedInterval.oid].data = data;
-                  return navMap.refreshHammer(data);
-                });
-                // If the level2 data for the selected interval has already been loaded, use that
-              } else {
-                return navMap.refreshHammer(timeScale.interval_hash[filters.selectedInterval.oid].data);
-              }
-            }
-
-          } else {
-            url += "&level=1";
-            url = navMap.parseURL(url);
-          }
-          // If there are no filters
-        } else {
-          url += "&level=1";
-          url = navMap.parseURL(url);
+        if (timeOnly) {
+          return loadIntervalBins(1, navMap.refreshHammer);
         }
+
+        var url = paleo_nav.dataUrl + paleo_nav.dataService + '/colls/summary.json?lngmin=-180&lngmax=180&latmin=-90&latmax=90&show=time&level=1';
+        url = navMap.parseURL(url);
 
         currentRequest = d3.json(url, function (error, data) {
           if (error) {
@@ -407,7 +398,8 @@ var navMap = (function () {
       ne.lat = ne.lat.toFixed(4);
       ne.lng = ne.lng.toFixed(4);
 	
-      if (!reset) {
+      // Reapply the current bounds to cached interval bins on every pan and zoom.
+      if (!reset && !(timeOnly && zoom < 7)) {
         // Check if new points are needed from the server
         // If the new bounding box is a subset of the old one...
         if (prevne.lat > ne.lat && prevne.lng > ne.lng && prevsw.lat < sw.lat && prevsw.lng < sw.lng) {
@@ -431,26 +423,6 @@ var navMap = (function () {
             } else {
               prevzoom = zoom;
               return navMap.redrawPoints(points);
-            }
-          }
-        } else if (prevzoom > 2 && zoom < 7) {
-          if (filtered) {
-            if (filters.exist.selectedInterval === true && !filters.exist.personFilter && !filters.exist.taxon && !filters.exist.stratigraphy && !filters.exist.researchGroup && !filters.exist.country) {
-              if (d3.select("#binHolder").selectAll("circle")[0].length < 1) {
-                // refresh
-              } else if (prevzoom < 7 && zoom > 6 || prevzoom > 6 && zoom < 7) {
-                //refresh
-              } else {
-                var points = d3.selectAll(".bins");
-                if (zoom > 6) {
-                  var clusters = d3.selectAll(".clusters");
-                  prevzoom = zoom;
-                  return navMap.redrawPoints(points, clusters);
-                } else {
-                  prevzoom = zoom;
-                  return navMap.redrawPoints(points);
-                }
-              }
             }
           }
         }
@@ -484,29 +456,14 @@ var navMap = (function () {
 
       } else if (zoom > 3 && zoom < 7 || zoom < 5 && filtered === true) {
 
-        // If filtered only by a time interval...
-        if (filters.exist.selectedInterval === true && !filters.exist.personFilter && !filters.exist.taxon && !filters.exist.stratigraphy && !filters.exist.researchGroup && !filters.exist.country) {
-          var url = paleo_nav.dataUrl + paleo_nav.dataService + '/colls/summary.json?lngmin=-180&lngmax=180&latmin=-90&latmax=90&show=time&level=3';
-          url = navMap.parseURL(url);
-
-          if (typeof (timeScale.interval_hash[filters.selectedInterval.oid]) != "undefined") {
-            // .. and if the level2 data for the selected interval hasn't been loaded...
-            if (typeof (timeScale.interval_hash[filters.selectedInterval.oid].data) === "undefined") {
-              // ...load it...
-              currentRequest = d3.json(url, function (error, data) {
-                if (error) {
-                  return paleo_nav.hideLoading();
-                }
-                // ...and hold on to it
-                timeScale.interval_hash[filters.selectedInterval.oid].data = data;
-                return navMap.drawBins(data, 2, zoom);
-              });
-              // If the level2 data for the selected interval has already been loaded, use that
-            } else {
-              return navMap.drawBins(timeScale.interval_hash[filters.selectedInterval.oid].data, 2, zoom);
-            }
-          }
-          // If not filtered only by a time interval, refresh normally
+        if (timeOnly) {
+          return loadIntervalBins(3, function (data) {
+            var visible = map.getBounds();
+            var bins = data.records.filter(function (d) {
+              return visible.contains([d.lat, d.lng]);
+            });
+            navMap.drawBins({ records: bins }, 2, zoom);
+          });
         } else {
           var url = paleo_nav.dataUrl + paleo_nav.dataService + '/colls/summary.json?lngmin=' + sw.lng + '&lngmax=' + ne.lng + '&latmin=' + sw.lat + '&latmax=' + ne.lat + '&level=3&show=time';
           url = navMap.parseURL(url);
